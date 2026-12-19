@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: "17 */6 * * *"        # alle 6 Stunden
+    - cron: "17 * * * *"          # jede Stunde
     - cron: "*/30 19-23 * * 5"    # freitags abends alle 30 Minuten (Spieltag)
   workflow_dispatch:               # Knopf "Run workflow" im Reiter Actions
 
@@ -48,11 +48,29 @@ jobs:
           cp logo-*.png logo-*.webp _site/ 2>/dev/null || true
           cp -r fotos _site/ 2>/dev/null || true
 
+      - name: Prüfen, ob sich Daten geändert haben
+        id: chg
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          curl -fsS --max-time 30 https://dcphoenix.de/data.json -o live.json 2>/dev/null || { echo "changed=true" >> "$GITHUB_OUTPUT"; exit 0; }
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          def load(p):
+              d=json.load(open(p,encoding="utf8")); d.pop("updated",None); return d
+          try:
+              print("changed=" + ("false" if load("live.json")==load("data.json") else "true"))
+          except Exception:
+              print("changed=true")
+          PY
+
       - uses: actions/configure-pages@v5
+        if: steps.chg.outputs.changed == 'true'
       - uses: actions/upload-pages-artifact@v3
+        if: steps.chg.outputs.changed == 'true'
         with:
           path: _site
       - id: deployment
+        if: steps.chg.outputs.changed == 'true'
         uses: actions/deploy-pages@v4
 
       - name: Hinweis, wenn das Auslesen nicht geklappt hat
