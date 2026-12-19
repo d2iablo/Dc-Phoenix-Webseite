@@ -961,7 +961,8 @@ function scoutCard(t){var f=(t.fixtures||[]).filter(function(x){return x.heim&&x
     c.appendChild(el("p","Letztes Duell"+(x.runde?" ("+x.runde+")":"")+": "+a+" : "+b+(a>b?" für uns":a<b?" für den Gegner":" Unentschieden"),"mute"))}
   var d=rm&&ro?ro.platz-rm.platz:0;c.appendChild(el("p",!rm?"":d>0?"Wir stehen in der Tabelle vor dem Gegner.":d<0?"Der Gegner steht in der Tabelle vor uns.":"Gleiche Tabellenposition.","mute"));return c}
 /* ---------- Phönix-Orakel & Tabellen-Zeitreise (nur Teamebene) ---------- */
-function ligaGames(t){return (t.liga_spiele||[]).filter(function(g){return g.heim&&g.gast&&g.datum})}
+function ligaGames(t){var G=(t.liga_spiele||[]).filter(function(g){return g.heim&&g.gast&&g.datum}),last={},played=G.filter(function(g){return g.ergebnis}).sort(function(a,b){return a.datum<b.datum?-1:a.datum>b.datum?1:0});
+  played.forEach(function(g){var h=norm(g.heim),a=norm(g.gast);g.rd=Math.max(last[h]||0,last[a]||0)+1;last[h]=last[a]=g.rd});return G}
 function orakelRun(games){var R={},out=[],HA=45;
   function r(n){return R[norm(n)]===undefined?1500:R[norm(n)]}
   games.filter(function(g){return g.ergebnis}).sort(function(a,b){return a.datum<b.datum?-1:a.datum>b.datum?1:0}).forEach(function(g){
@@ -984,11 +985,11 @@ function orakelCard(t){var f=(t.fixtures||[]).filter(function(x){return x.heim&&
   c.appendChild(el("p",orakelSpruch(p.w),"osp"));
   var dec=run.hist.filter(function(x){return x.hit!==null}),ok=dec.filter(function(x){return x.hit}).length;
   c.appendChild(el("small",note+(dec.length>=8?" Trefferquote des Orakels bisher: "+ok+" von "+dec.length+" Spielen ("+Math.round(ok/dec.length*100)+"%).":"")+" Rechnerische Schätzung, kein Versprechen.","mute"));return c}
-function tableAt(G,k){var T={};G.forEach(function(g){if(!g.ergebnis||!g.spieltag||g.spieltag>k)return;[[g.heim,g.ergebnis[0],g.ergebnis[1]],[g.gast,g.ergebnis[1],g.ergebnis[0]]].forEach(function(x){var q=T[norm(x[0])]||(T[norm(x[0])]={team:x[0],p:0,d:0,sp:0});q.sp++;q.d+=x[1]-x[2];q.p+=x[1]>x[2]?2:x[1]===x[2]?1:0})});
+function tableAt(G,k){var T={};G.forEach(function(g){if(!g.ergebnis||!g.rd||g.rd>k)return;[[g.heim,g.ergebnis[0],g.ergebnis[1]],[g.gast,g.ergebnis[1],g.ergebnis[0]]].forEach(function(x){var q=T[norm(x[0])]||(T[norm(x[0])]={team:x[0],p:0,d:0,sp:0});q.sp++;q.d+=x[1]-x[2];q.p+=x[1]>x[2]?2:x[1]===x[2]?1:0})});
   return Object.keys(T).map(function(n){return T[n]}).sort(function(a,b){return b.p-a.p||b.d-a.d||(a.team<b.team?-1:1)})}
-function zeitreise(t){var G=ligaGames(t),days={};G.forEach(function(g){if(g.ergebnis&&g.spieltag)days[g.spieltag]=g.datum});
+function zeitreise(t){var G=ligaGames(t),days={};G.forEach(function(g){if(g.ergebnis&&g.rd&&(!days[g.rd]||g.datum>days[g.rd]))days[g.rd]=g.datum});
   var ks=Object.keys(days).map(Number).sort(function(a,b){return a-b});if(ks.length<2)return null;
-  var own=norm(t.name),n=tableAt(G,ks[ks.length-1]).length,RH=44,c=el("div",null,"card zr"),top=el("div",null,"zrt"),lab=el("b"),pb=el("button","▶ Abspielen","btn sm");pb.type="button";top.appendChild(lab);top.appendChild(pb);c.appendChild(top);
+  var own=norm(t.name),n=tableAt(G,ks[ks.length-1]).length,RH=44,c=el("div",null,"card zr"),top=el("div",null,"zrt"),lab=el("b"),pb=el("button","▶ Abspielen","btn sm");pb.type="button";top.appendChild(lab);c.appendChild(top);
   var rg=document.createElement("input");rg.type="range";rg.min=0;rg.max=ks.length-1;rg.value=ks.length-1;rg.setAttribute("aria-label","Spieltag wählen");c.appendChild(rg);
   var box=el("div",null,"zrb");box.style.height=(n*RH)+"px";c.appendChild(box);var rows={},prev={};
   function draw(i){var k=ks[i],cur=tableAt(G,k),was=i?tableAt(G,ks[i-1]):[],pr={};was.forEach(function(x,j){pr[norm(x.team)]=j});
@@ -999,7 +1000,10 @@ function zeitreise(t){var G=ligaGames(t),days={};G.forEach(function(g){if(g.erge
   var tm=null;function stop(){if(tm){clearInterval(tm);tm=null}pb.textContent="▶ Abspielen"}
   rg.oninput=function(){stop();draw(+rg.value)};
   pb.onclick=function(){if(tm){stop();return}var i=0;rg.value=0;draw(0);pb.textContent="❚❚ Stopp";tm=setInterval(function(){if(!c.isConnected){stop();return}i++;if(i>=ks.length){stop();return}rg.value=i;draw(i)},1100)};
-  draw(ks.length-1);c.appendChild(el("small","Punkte: 2 pro Sieg, 1 pro Remis. Bei Punktgleichheit entscheidet die Spieldifferenz.","mute"));return c}
+  draw(ks.length-1);
+  var seen=false;try{seen=localStorage.getItem("dcp_zr_seen")==="1"}catch(e){}
+  if(!seen&&window.IntersectionObserver&&!matchMedia("(prefers-reduced-motion:reduce)").matches){var io=new IntersectionObserver(function(en){if(en[0].isIntersecting){io.disconnect();try{localStorage.setItem("dcp_zr_seen","1")}catch(e){}setTimeout(function(){if(c.isConnected&&!tm)pb.onclick()},700)}},{threshold:.6});io.observe(c)}
+  c.appendChild(el("small","Punkte: 2 pro Sieg, 1 pro Remis. Bei Punktgleichheit entscheidet die Spieldifferenz.","mute"));return c}
 function viewTeam(m,t){
   var own=norm(t.name),r=rank(t);
   var pu=photoUrl("team",t.slug);
