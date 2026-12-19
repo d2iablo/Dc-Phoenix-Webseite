@@ -664,6 +664,11 @@ def main():
             entry["players"] = players
         except Exception as e:  # noqa: BLE001
             problems.append("%s: Spielerstatistik: %s" % (name, e))
+        _ls = entry.get("liga_spiele", [])
+        print("Liga-Spiele %s: %d, davon mit Ergebnis %d, Spieltage mit Ergebnis: %s, ohne Spieltag-Nummer: %d" % (
+            name, len(_ls), sum(1 for x in _ls if x.get("ergebnis")),
+            sorted({x["spieltag"] for x in _ls if x.get("ergebnis") and x.get("spieltag")}),
+            sum(1 for x in _ls if x.get("ergebnis") and not x.get("spieltag"))))
         teams.append(entry)
         cutoff = (datetime.now(timezone.utc) - timedelta(days=7)).strftime("%Y-%m-%d")
         for f in entry["fixtures"]:
