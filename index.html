@@ -570,6 +570,16 @@ h2 a{display:inline-block;padding:10px 0}
 @keyframes lin{0%{opacity:0;scale:.55;filter:drop-shadow(0 0 120px rgba(255,170,60,1)) drop-shadow(0 18px 40px rgba(0,0,0,.6))}45%{opacity:1}100%{scale:1}}
 @keyframes lglow{0%,100%{filter:drop-shadow(0 0 40px rgba(255,106,26,.22)) drop-shadow(0 18px 40px rgba(0,0,0,.6))}50%{filter:drop-shadow(0 0 85px rgba(255,140,40,.6)) drop-shadow(0 18px 40px rgba(0,0,0,.6))}}
 @media (prefers-reduced-motion:reduce){.hero .logo,.hero .logo.noin{animation:none}}
+.orak{display:grid;gap:12px;border-color:rgba(255,106,26,.45);box-shadow:0 0 40px -16px #ff6a1a}
+.ob{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.ob b{font-size:clamp(2.6rem,12vw,3.6rem);font-weight:900;line-height:1;background:linear-gradient(100deg,#ffb23d,#ff6a1a 50%,#ff2e5a);-webkit-background-clip:text;background-clip:text;color:transparent}.ob span{color:var(--mute);font-weight:700}
+.obar{display:flex;height:12px;border-radius:99px;overflow:hidden;background:var(--card2)}.obar i{display:block;height:100%;transition:width .8s cubic-bezier(.2,.8,.2,1)}.obar .w{background:linear-gradient(90deg,#ffb23d,#ff6a1a)}.obar .d{background:#8a7f78}.obar .l{background:#3a3a3a}
+.olg{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:.78rem;font-weight:700;color:var(--mute)}.osp{margin:0;font-weight:800;font-size:1.05rem}
+.zr{display:grid;gap:12px}.zrt{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.zr input[type=range]{width:100%;accent-color:#ff6a1a;min-height:32px}
+.zrb{position:relative}.zrr{position:absolute;left:0;right:0;top:0;height:40px;display:grid;grid-template-columns:2.2em minmax(0,1fr) 3em 3.8em 3em;gap:6px;align-items:center;padding:0 10px;border-radius:12px;background:var(--card2);transition:transform .8s cubic-bezier(.2,.8,.2,1)}
+.zrr.me{background:rgba(255,106,26,.16);outline:1px solid rgba(255,106,26,.6)}.zrr .zn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}.zrr .zd,.zrr .zm{font-size:.74rem;color:var(--mute);text-align:right}.zrr .zs{text-align:right}.zrr .zp{color:var(--mute);font-weight:700}
+.zm.up{color:#6ddf8a!important}.zm.dn{color:#ff6a6a!important}
+@media (max-width:560px){.zrr{grid-template-columns:1.8em minmax(0,1fr) 3.1em 2.6em}.zrr .zd{display:none}.zrr .zn{font-size:.86rem}}
+@media (prefers-reduced-motion:reduce){.zrr,.obar i{transition:none}}
 </style>
 </head>
 <body>
@@ -950,6 +960,46 @@ function scoutCard(t){var f=(t.fixtures||[]).filter(function(x){return x.heim&&x
   if(hist.length){var x=hist[hist.length-1],hm=norm(x.heim)===own,a=hm?x.ergebnis[0]:x.ergebnis[1],b=hm?x.ergebnis[1]:x.ergebnis[0];
     c.appendChild(el("p","Letztes Duell"+(x.runde?" ("+x.runde+")":"")+": "+a+" : "+b+(a>b?" für uns":a<b?" für den Gegner":" Unentschieden"),"mute"))}
   var d=rm&&ro?ro.platz-rm.platz:0;c.appendChild(el("p",!rm?"":d>0?"Wir stehen in der Tabelle vor dem Gegner.":d<0?"Der Gegner steht in der Tabelle vor uns.":"Gleiche Tabellenposition.","mute"));return c}
+/* ---------- Phönix-Orakel & Tabellen-Zeitreise (nur Teamebene) ---------- */
+function ligaGames(t){return (t.liga_spiele||[]).filter(function(g){return g.heim&&g.gast&&g.datum})}
+function orakelRun(games){var R={},out=[],HA=45;
+  function r(n){return R[norm(n)]===undefined?1500:R[norm(n)]}
+  games.filter(function(g){return g.ergebnis}).sort(function(a,b){return a.datum<b.datum?-1:a.datum>b.datum?1:0}).forEach(function(g){
+    var e=1/(1+Math.pow(10,(r(g.gast)-(r(g.heim)+HA))/400)),a=g.ergebnis[0],b=g.ergebnis[1],s=a>b?1:a<b?0:.5,k=24*(1+Math.min(Math.abs(a-b),12)/12);
+    out.push({g:g,e:e,hit:s===.5?null:((e>.5)===(s===1))});
+    R[norm(g.heim)]=r(g.heim)+k*(s-e);R[norm(g.gast)]=r(g.gast)-k*(s-e)});
+  return {R:R,hist:out,get:r}}
+function orakelProb(ra,rb,homeIsA){var e=1/(1+Math.pow(10,(rb-(ra+(homeIsA?45:-45)))/400)),d=.1*(1-Math.abs(2*e-1));return {w:e-d/2,d:d,l:1-e-d/2}}
+function orakelSpruch(p){return p>=.7?"Das riecht nach Sieg. Feuer frei!":p>=.55?"Leichter Vorteil, aber nicht nachlassen.":p>=.45?"Kopf an Kopf. Jedes Leg zählt!":p>=.3?"Außenseiter sind gefährlich. Das sind wir.":"Harte Nuss. Zeit für ein Phönix-Wunder!"}
+function orakelCard(t){var f=(t.fixtures||[]).filter(function(x){return x.heim&&x.gast&&isUpcoming(x)}).sort(function(a,b){return a.datum<b.datum?-1:1})[0];if(!f)return null;
+  var own=norm(t.name),home=norm(f.heim)===own,opp=home?f.gast:f.heim,G=ligaGames(t),run=orakelRun(G),note="",ra,rb;
+  var played=G.filter(function(g){return g.ergebnis}).length;
+  if(played>=6){ra=run.get(t.name);rb=run.get(opp);note="Berechnet aus allen "+played+" bisherigen Ligaspielen."}
+  else{var tb=t.table||[],f1=tb.filter(function(x){return norm(x.team)===own})[0],f2=tb.filter(function(x){return norm(x.team)===norm(opp)})[0];if(!f1||!f2||!f1.spiele||!f2.spiele)return null;
+    ra=1500+400*(f1.punkte/f1.spiele-1);rb=1500+400*(f2.punkte/f2.spiele-1);note="Berechnet aus der Tabelle."}
+  var p=orakelProb(ra,rb,home),c=el("div",null,"card orak"),h=el("div",null,"sch");h.appendChild(el("b","Phönix-Orakel"));h.appendChild(el("span",short(t.name)+" gegen "+opp,"mute"));c.appendChild(h);
+  var big=el("div",null,"ob");big.appendChild(el("b",Math.round(p.w*100)+"%"));big.appendChild(el("span","Siegchance für uns"));c.appendChild(big);
+  var bar=el("div",null,"obar");[["w",p.w],["d",p.d],["l",p.l]].forEach(function(x){var s=el("i");s.className=x[0];s.style.width=(x[1]*100).toFixed(1)+"%";bar.appendChild(s)});c.appendChild(bar);
+  var lg=el("div",null,"olg");lg.appendChild(el("span","Sieg "+Math.round(p.w*100)+"%"));lg.appendChild(el("span","Remis "+Math.round(p.d*100)+"%"));lg.appendChild(el("span","Niederlage "+Math.round(p.l*100)+"%"));c.appendChild(lg);
+  c.appendChild(el("p",orakelSpruch(p.w),"osp"));
+  var dec=run.hist.filter(function(x){return x.hit!==null}),ok=dec.filter(function(x){return x.hit}).length;
+  c.appendChild(el("small",note+(dec.length>=8?" Trefferquote des Orakels bisher: "+ok+" von "+dec.length+" Spielen ("+Math.round(ok/dec.length*100)+"%).":"")+" Rechnerische Schätzung, kein Versprechen.","mute"));return c}
+function tableAt(G,k){var T={};G.forEach(function(g){if(!g.ergebnis||!g.spieltag||g.spieltag>k)return;[[g.heim,g.ergebnis[0],g.ergebnis[1]],[g.gast,g.ergebnis[1],g.ergebnis[0]]].forEach(function(x){var q=T[norm(x[0])]||(T[norm(x[0])]={team:x[0],p:0,d:0,sp:0});q.sp++;q.d+=x[1]-x[2];q.p+=x[1]>x[2]?2:x[1]===x[2]?1:0})});
+  return Object.keys(T).map(function(n){return T[n]}).sort(function(a,b){return b.p-a.p||b.d-a.d||(a.team<b.team?-1:1)})}
+function zeitreise(t){var G=ligaGames(t),days={};G.forEach(function(g){if(g.ergebnis&&g.spieltag)days[g.spieltag]=g.datum});
+  var ks=Object.keys(days).map(Number).sort(function(a,b){return a-b});if(ks.length<2)return null;
+  var own=norm(t.name),n=tableAt(G,ks[ks.length-1]).length,RH=44,c=el("div",null,"card zr"),top=el("div",null,"zrt"),lab=el("b"),pb=el("button","▶ Abspielen","btn sm");pb.type="button";top.appendChild(lab);top.appendChild(pb);c.appendChild(top);
+  var rg=document.createElement("input");rg.type="range";rg.min=0;rg.max=ks.length-1;rg.value=ks.length-1;rg.setAttribute("aria-label","Spieltag wählen");c.appendChild(rg);
+  var box=el("div",null,"zrb");box.style.height=(n*RH)+"px";c.appendChild(box);var rows={},prev={};
+  function draw(i){var k=ks[i],cur=tableAt(G,k),was=i?tableAt(G,ks[i-1]):[],pr={};was.forEach(function(x,j){pr[norm(x.team)]=j});
+    lab.textContent="Nach dem "+k+". Spieltag · "+parts(days[k]).kurz;
+    cur.forEach(function(x,j){var key=norm(x.team),r=rows[key];if(!r){r=el("div",null,"zrr");r.appendChild(el("span","","zp"));r.appendChild(el("span","","zn"));r.appendChild(el("span","","zd"));r.appendChild(el("b","","zs"));r.appendChild(el("span","","zm"));box.appendChild(r);rows[key]=r}
+      r.className="zrr"+(key===own?" me":"");r.style.transform="translateY("+(j*RH)+"px)";var ch=r.children;ch[0].textContent=(j+1)+".";ch[1].textContent=x.team;ch[2].textContent=(x.d>0?"+":"")+x.d;ch[3].textContent=x.p+" P.";
+      var mv=key in pr?pr[key]-j:0;ch[4].textContent=mv>0?"▲"+mv:mv<0?"▼"+(-mv):"";ch[4].className="zm "+(mv>0?"up":mv<0?"dn":"")});}
+  var tm=null;function stop(){if(tm){clearInterval(tm);tm=null}pb.textContent="▶ Abspielen"}
+  rg.oninput=function(){stop();draw(+rg.value)};
+  pb.onclick=function(){if(tm){stop();return}var i=0;rg.value=0;draw(0);pb.textContent="❚❚ Stopp";tm=setInterval(function(){if(!c.isConnected){stop();return}i++;if(i>=ks.length){stop();return}rg.value=i;draw(i)},1100)};
+  draw(ks.length-1);c.appendChild(el("small","Punkte: 2 pro Sieg, 1 pro Remis. Bei Punktgleichheit entscheidet die Spieldifferenz.","mute"));return c}
 function viewTeam(m,t){
   var own=norm(t.name),r=rank(t);
   var pu=photoUrl("team",t.slug);
@@ -960,7 +1010,7 @@ function viewTeam(m,t){
   var fd=formDots(t);if(fd){var d=el("div",null,"tile");d.appendChild(el("small","Form"));var b=el("b");b.appendChild(fd);d.appendChild(b);tl.appendChild(d)}
   stats().filter(function(p){return p.teams[t.name]&&/kapit/i.test(playerInfo(p.name).rolle||"")}).forEach(function(p){tl.appendChild(tile(playerInfo(p.name).rolle,p.name))});
   if(tl.children.length)m.appendChild(tl);
-  var scv=scoutCard(t);if(scv)m.appendChild(sec("Nächster Gegner",scv));
+  var scv=scoutCard(t);if(scv)m.appendChild(sec("Nächster Gegner",scv));var ocv=orakelCard(t);if(ocv)m.appendChild(sec("Phönix-Orakel",ocv));var zcv=zeitreise(t);if(zcv)m.appendChild(sec("Tabellen-Zeitreise",zcv));
   var fx=(t.fixtures||[]).slice().sort(function(a,b){return a.datum<b.datum?-1:1});
   var upc=fx.filter(isUpcoming),pas=fx.filter(function(f){return !isUpcoming(f)}).reverse();
   var box=el("div"),ul=el("ul",null,"fix"),mode=upc.length||!pas.length?"u":"p",open={u:false,p:false},CAP=3;

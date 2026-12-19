@@ -634,7 +634,8 @@ def main():
         prev = old_teams.get(norm(name), {})
         entry = {"name": name, "liga": liga, "liga_name": t.get("liga_name", liga),
                  "table": prev.get("table", []), "fixtures": prev.get("fixtures", []),
-                 "players": prev.get("players", [])}
+                 "players": prev.get("players", []),
+                 "liga_spiele": prev.get("liga_spiele", [])}
         try:
             table = parse_table(load("leagueTable_%s.html" % liga, args.offline))
             if len(table) < 2:
@@ -651,6 +652,9 @@ def main():
             for f in mine:
                 f["id"] = "%s_%s_%s_%s" % (liga, f["datum"], slugify(f["heim"]), slugify(f["gast"]))
             entry["fixtures"] = mine
+            # Teamebene fuer Orakel und Tabellen-Zeitreise (keine Spielernamen)
+            entry["liga_spiele"] = [{k: f.get(k) for k in ("spieltag", "runde", "datum", "heim", "gast", "ergebnis")}
+                                    for f in allfix if f.get("heim") and f.get("gast") and not re.search(r"spielfrei", f["heim"] + f["gast"], re.I)]
         except Exception as e:  # noqa: BLE001
             problems.append("%s: Spielplan: %s" % (name, e))
         try:
